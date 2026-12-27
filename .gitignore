@@ -19,7 +19,7 @@
 
 # 前端产物
 /web/node_modules/
-/internal/webui/dist/
+/# # internal/webui/dist (tracked headless stub in AIStudio2API-minimal)/ (tracked headless stub in AIStudio2API-minimal)
 
 # Go 工作区
 go.work
