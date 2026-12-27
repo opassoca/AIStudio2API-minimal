@@ -14,7 +14,14 @@ import (
 
 // termsUpstream 是按官网规则校验 AcceptTerms 的本地上游：field 12 为绑定条款原文摘要的 proof 时回 200 与 []，否则回 403 协议错误码 7
 type termsUpstream struct {
-	bodies []string
+	bodies     []string
+	refreshes  int
+	refreshErr error
+}
+
+func (u *termsUpstream) RefreshLoggingContext(context.Context, string) error {
+	u.refreshes++
+	return u.refreshErr
 }
 
 func (u *termsUpstream) serve(rpc RPCRequest) *RPCResponse {
@@ -92,5 +99,30 @@ func TestAcceptTermsSkipsAcceptedAccount(t *testing.T) {
 	}
 	if len(upstream.bodies) != 0 {
 		t.Fatalf("上游收到 %q，期望不发送", upstream.bodies)
+	}
+	if upstream.refreshes != 0 {
+		t.Fatalf("expected 0 logging context refreshes, got %d", upstream.refreshes)
+	}
+}
+
+// TestAcceptTermsRefreshesLoggingContext verifies upstream #449 fix: after AcceptTerms succeeds,
+// RefreshLoggingContext runs immediately and failures prevent caching termsAccepted.
+func TestAcceptTermsRefreshesLoggingContext(t *testing.T) {
+	logging := []byte(`[0,"D",null,null,null,0,4,0,null,0,2,"US",null,0,1,null,null,0,1]`)
+	okUp := &termsUpstream{}
+	client := NewClient(ClientOptions{Transport: okUp, Protected: okUp})
+	if err := client.acceptTerms(context.Background(), "acct-ok", logging); err != nil {
+		t.Fatalf("acceptTerms: %v", err)
+	}
+	if okUp.refreshes != 1 {
+		t.Fatalf("expected 1 refresh after AcceptTerms, got %d", okUp.refreshes)
+	}
+	failUp := &termsUpstream{refreshErr: errors.New("boom")}
+	clientFail := NewClient(ClientOptions{Transport: failUp, Protected: failUp})
+	if err := clientFail.acceptTerms(context.Background(), "acct-fail", logging); err == nil {
+		t.Fatal("expected error when RefreshLoggingContext fails")
+	}
+	if _, cached := clientFail.termsAccepted["acct-fail"]; cached {
+		t.Fatal("termsAccepted must not be cached when RefreshLoggingContext fails")
 	}
 }

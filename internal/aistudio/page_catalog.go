@@ -103,6 +103,12 @@ type TermsProtectedTransport interface {
 	DoProtectedTerms(ctx context.Context, binding string, rpc RPCRequest) (*RPCResponse, error)
 }
 
+// LoggingContextRefresher refreshes GetLoggingContext and updates X-Goog-Ext-519733851-Bin
+// immediately after AcceptTerms succeeds (fixes upstream #449 stale field 6=0 -> 403/code 7).
+type LoggingContextRefresher interface {
+	RefreshLoggingContext(ctx context.Context, accountID string) error
+}
+
 // acceptTerms 按 GetLoggingContext 响应在未同意条款时以带 proof 的 AcceptTerms 同意条款，并在 termsAccepted（受 termsMu 保护）中记下
 func (c *Client) acceptTerms(ctx context.Context, accountID string, logging []byte) error {
 	c.termsMu.Lock()
@@ -134,6 +140,15 @@ func (c *Client) acceptTerms(ctx context.Context, accountID string, logging []by
 		response.Body.Close()
 		if err != nil {
 			return fmt.Errorf("读取 AcceptTerms: %w", err)
+		}
+		if refresher, ok := c.protected.(LoggingContextRefresher); ok {
+			if err := refresher.RefreshLoggingContext(ctx, accountID); err != nil {
+				return fmt.Errorf("refresh logging context after AcceptTerms: %w", err)
+			}
+		} else if refresher, ok := c.pages.(LoggingContextRefresher); ok {
+			if err := refresher.RefreshLoggingContext(ctx, accountID); err != nil {
+				return fmt.Errorf("refresh logging context after AcceptTerms: %w", err)
+			}
 		}
 	}
 	c.termsMu.Lock()

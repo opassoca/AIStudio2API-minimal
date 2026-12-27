@@ -2058,12 +2058,28 @@ func (runtime *goWAARuntime) loadGallery(ctx context.Context, apiKey string, vis
 	})
 }
 
-// ProtocolHeaders 返回官网 GenerateContent 的六个公共头
+// RefreshLoggingContext re-fetches GetLoggingContext and updates X-Goog-Ext-519733851-Bin
+// atomically after AcceptTerms succeeds (fixes upstream issue #449 stale field 6=0 -> 403/code 7).
+func (runtime *goWAARuntime) RefreshLoggingContext(ctx context.Context) error {
+	apiKey := runtime.headers.Get("x-goog-api-key")
+	visitID := runtime.headers.Get("x-aistudio-visit-id")
+	if apiKey == "" || visitID == "" {
+		return nil
+	}
+	_, _, err := runtime.loggingContextHeader(ctx, apiKey, visitID)
+	return err
+}
+
+// ProtocolHeaders returns the common headers, always preferring the latest logging extension.
 func (runtime *goWAARuntime) ProtocolHeaders(ctx context.Context) (http.Header, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return runtime.headers.Clone(), nil
+	headers := runtime.headers.Clone()
+	if extension := runtime.currentLoggingExtension(); extension != "" {
+		headers.Set("x-goog-ext-519733851-bin", extension)
+	}
+	return headers, nil
 }
 
 // SendProtected 以官网页面 XHR 的 Firefox 请求形状流式发送受保护请求

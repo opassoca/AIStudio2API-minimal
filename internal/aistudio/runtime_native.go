@@ -687,6 +687,16 @@ func (worker *NativeWorker) PageCatalog() camoufoxnative.PageCatalog {
 	return worker.current().PageCatalog()
 }
 
+// RefreshLoggingContext refreshes the post-AcceptTerms logging extension header (upstream #449).
+// On goWAARuntime this re-calls GetLoggingContext in place; on Camoufox it reloads the page.
+func (worker *NativeWorker) RefreshLoggingContext(ctx context.Context) error {
+	runtime := worker.pageForRPC(ctx)
+	if refresher, ok := runtime.(interface{ RefreshLoggingContext(context.Context) error }); ok {
+		return refresher.RefreshLoggingContext(ctx)
+	}
+	return worker.Reload(ctx)
+}
+
 // ProtocolHeaders 返回当前账户官网请求的动态公共头
 func (worker *NativeWorker) ProtocolHeaders(ctx context.Context, _ string) (http.Header, error) {
 	return worker.current().ProtocolHeaders(ctx)

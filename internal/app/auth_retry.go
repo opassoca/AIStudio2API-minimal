@@ -548,6 +548,13 @@ func (transport *authRetryProtectedTransport) DoProtectedTerms(
 	})
 }
 
+func (transport *authRetryProtectedTransport) RefreshLoggingContext(ctx context.Context, accountID string) error {
+	if refresher, ok := transport.transport.(aistudio.LoggingContextRefresher); ok {
+		return refresher.RefreshLoggingContext(ctx, accountID)
+	}
+	return nil
+}
+
 func (transport *authRetryProtectedTransport) DoProtectedApplet(
 	ctx context.Context,
 	request aistudio.AppletProtectedRequest,

@@ -20,11 +20,11 @@ const (
 	defaultPreviewListenAddr  = "127.0.0.1:2050"
 	defaultInitTimeout        = 2 * time.Minute
 	defaultRequestTimeout     = 30 * time.Minute
-	defaultWarmWorkerLimit    = 10
-	defaultMaxActiveWorkers   = 20
-	camoufoxWarmWorkerLimit   = 5
-	camoufoxMaxActiveWorkers  = 10
-	defaultWarmConcurrency    = 5
+	defaultWarmWorkerLimit    = 1
+	defaultMaxActiveWorkers   = 1
+	camoufoxWarmWorkerLimit   = 1
+	camoufoxMaxActiveWorkers  = 1
+	defaultWarmConcurrency    = 1
 	defaultAccountConcurrency = 2
 )
 
@@ -284,10 +284,10 @@ func defaultsFor(backend string) Config {
 func Default() Config {
 	return Config{
 		AdminUsername:          "admin",
-		LogFile:                true,
-		LogMaxTotalMB:          500,
+		LogFile:                false,
+		LogMaxTotalMB:          50,
 		BuildNativeNonstream:   true,
-		BuildChatModels:        true,
+		BuildChatModels:        false,
 		BuildChatProtocol:      BuildChatProtocolAuto,
 		NonstreamKeepalive:     true,
 		SearchModelAliases:     true,

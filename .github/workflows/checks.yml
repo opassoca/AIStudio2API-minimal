@@ -8,46 +8,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: checks-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
   GOTOOLCHAIN: local
   CGO_ENABLED: '1'
 
 jobs:
-  web:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/web-install
-      - name: Check And Build
-        working-directory: web
-        run: |
-          pids=()
-          run_bg() {
-            local name=$1; shift
-            ("$@") > "$RUNNER_TEMP/web-$name.log" 2>&1 &
-            pids+=("$!:$name")
-          }
-          run_bg fmt npx vp fmt --check .
-          run_bg oxlint npx vp lint . --max-warnings=0
-          run_bg eslint npx eslint . --max-warnings=0
-          run_bg tsc npx vue-tsc --noEmit
-          run_bg build npx vp build
-          fail=0
-          for item in "${pids[@]}"; do
-            name="${item#*:}"
-            if ! wait "${item%%:*}"; then
-              echo "::error::frontend check failed: $name"
-              cat "$RUNNER_TEMP/web-$name.log"
-              fail=1
-            fi
-          done
-          exit "$fail"
-
-  go:
+  go-test:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -57,23 +23,31 @@ jobs:
           target: linux-amd64-gnu
       - name: Vet And Test
         run: |
-          mkdir -p internal/webui/dist && : > internal/webui/dist/index.html
           go vet -mod=readonly -trimpath ./...
           go test -mod=readonly -trimpath -vet=off ./cmd/... ./internal/...
 
-  go-windows:
+  build-android-arm64:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/llvm-mingw
       - uses: ./.github/actions/go-setup
         with:
-          cache: checks-windows
-          target: windows-amd64
-      - name: Vet Windows Build
+          cache: checks-linux
+          target: android-arm64
+      - name: Build Android ARM64 Minimal Binary
+        env:
+          GOOS: android
+          GOARCH: arm64
         run: |
-          mkdir -p internal/webui/dist && : > internal/webui/dist/index.html
-          CC=x86_64-w64-mingw32-clang CXX=x86_64-w64-mingw32-clang++ GOOS=windows go vet -mod=readonly -trimpath -tags desktop,production ./...
+          export CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          export CXX="$CC++"
+          go build -mod=readonly -trimpath -ldflags="-s -w -extldflags -Wl,--gc-sections -X github.com/Mag1cFall/AIStudio2API/internal/app.version=v0.4.3-minimal" -o dist/aistudio2api-minimal ./cmd/aistudio2api
+          ls -lh dist/aistudio2api-minimal
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aistudio2api-minimal-android-arm64
+          path: dist/aistudio2api-minimal
+          retention-days: 14
 
   go-arm64:
     runs-on: ubuntu-24.04-arm

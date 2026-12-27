@@ -410,6 +410,18 @@ func (t *WorkerProtectedTransport) DoProtectedTerms(ctx context.Context, binding
 	return t.doPrepared(ctx, binding, "", "", AccountSelection{AccountID: rpc.AccountID}, rpc)
 }
 
+// RefreshLoggingContext refreshes GetLoggingContext on the account worker after AcceptTerms (#449).
+func (t *WorkerProtectedTransport) RefreshLoggingContext(ctx context.Context, accountID string) error {
+	worker, err := t.workers.Worker(ctx, accountID, "")
+	if err != nil {
+		return err
+	}
+	if refresher, ok := worker.(interface{ RefreshLoggingContext(context.Context) error }); ok {
+		return refresher.RefreshLoggingContext(ctx)
+	}
+	return nil
+}
+
 // DoProtectedTitle 写入 GenerateTitle fresh proof 后经 Worker 页面发送请求，binding 为提示词与回答以空格连接，页面输入框为空
 func (t *WorkerProtectedTransport) DoProtectedTitle(ctx context.Context, request TitleRequest, rpc RPCRequest) (*RPCResponse, error) {
 	return t.doPrepared(ctx, request.Prompt+" "+request.Answer, "", "", AccountSelection{ModelID: request.Model}, rpc)
