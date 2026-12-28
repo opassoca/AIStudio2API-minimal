@@ -122,6 +122,10 @@ func findClientIdentity(text string) (found [][2]int) {
 		if strings.Trim(text[line:start], " \t") != "" {
 			continue
 		}
+		// Preserve native Antigravity identity sentence verbatim (keep competing-client filter intact).
+		if strings.HasPrefix(strings.ToLower(text[start:]), "you are antigravity") {
+			continue
+		}
 		if match := clientIdentity.FindStringIndex(text[start:]); match != nil {
 			found = append(found, [2]int{line, start + match[1]})
 		}
