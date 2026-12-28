@@ -7,10 +7,7 @@ import (
 
 func TestClientSystemPreservesAntigravityIdentity(t *testing.T) {
 	in := []string{
-		"<identity>
-You are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team.
-You are working with a USER to solve their task.
-</identity>",
+		"<identity>\nYou are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team.\nYou are working with a USER to solve their task.\n</identity>",
 		"You are Claude Code, an AI assistant built by Anthropic.",
 	}
 	out := clientSystem(in)
